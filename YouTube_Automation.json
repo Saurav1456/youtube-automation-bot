@@ -1,0 +1,663 @@
+{
+  "name": "YouTube Automation Bot (FREE Upgraded - Voiceover + Pexels + SEO)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        }
+      },
+      "id": "963b5bf0-240f-40d5-b2df-bb15401c1d39",
+      "name": "Schedule Trigger (9am Daily)1",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1344,
+        1776
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Your Content Tracker",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Status",
+              "lookupValue": "Pending"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1f19ed9-4e19-4688-abe5-43328730736b",
+      "name": "Get Pending Topic (Google Sheets)1",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -1136,
+        1776
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets Credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are a viral YouTube Shorts creator.\n\nReturn ONLY valid JSON in this exact format (no markdown, no code blocks):\n{\n  \"title\": \"\",\n  \"hook\": \"\",\n  \"script\": \"\",\n  \"cta\": \"\",\n  \"tags\": [\"tag1\", \"tag2\", \"tag3\", \"tag4\", \"tag5\", \"tag6\", \"tag7\", \"tag8\", \"tag9\", \"tag10\"],\n  \"hashtags\": \"#shorts #viral #tag1 #tag2 #tag3\",\n  \"search_keyword\": \"\"\n}\n\nTopic: {{$json[\"Topic\"]}}\n\nRules:\n- title: catchy, under 60 chars, include topic keyword\n- hook: first spoken line, must grab attention in 3 seconds\n- script: full narration under 60 seconds when spoken aloud (~130 words max)\n- cta: call to action, end with 'Follow for more'\n- tags: 10 relevant YouTube search tags (single words or short phrases, no # symbol)\n- hashtags: 5 hashtags starting with #shorts\n- search_keyword: one word or phrase someone would search on Pexels to find a relevant background video (e.g. 'money', 'brain', 'space', 'nature')\n- Simple English only\n- Do NOT add markdown or wrap in ``` blocks"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "10b38bd4-54cb-4f8d-93e7-a509957e3340",
+      "name": "Generate Script + SEO (OpenAI)1",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        -928,
+        1776
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAI Credential"
+        }
+      },
+      "notes": "Upgraded prompt: now returns tags, hashtags, and search_keyword for Pexels"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nlet content = '';\n\nif (input.message && input.message.content) {\n  content = input.message.content;\n} else if (input.choices?.[0]?.message?.content) {\n  content = input.choices[0].message.content;\n} else if (typeof input === 'string') {\n  content = input;\n} else {\n  content = JSON.stringify(input);\n}\n\nif (Array.isArray(content)) {\n  content = content.map(part => {\n    if (typeof part === 'string') return part;\n    if (part?.text) return part.text;\n    return JSON.stringify(part);\n  }).join('\\n');\n}\n\nif (typeof content !== 'string') {\n  content = JSON.stringify(content);\n}\n\nlet cleaned = content\n  .replace(/```json\\s*/gi, '')\n  .replace(/```\\s*/g, '')\n  .trim();\n\nconst start = cleaned.indexOf('{');\nconst end = cleaned.lastIndexOf('}');\nif (start === -1 || end === -1 || end <= start) {\n  throw new Error(`Could not find JSON object in AI response.\\n\\nRaw content: ${content}`);\n}\n\ncleaned = cleaned.slice(start, end + 1).trim();\n\nlet parsed;\ntry {\n  parsed = JSON.parse(cleaned);\n} catch (_) {\n  try {\n    const fixed = cleaned\n      .replace(/\\\\\\\"/g, '\"')\n      .replace(/\\\\\\\\n/g, '\\\\n')\n      .replace(/\\\\\\\\r/g, '\\\\r')\n      .replace(/\\\\\\\\t/g, '\\\\t');\n    parsed = JSON.parse(fixed);\n  } catch (e) {\n    throw new Error(`Failed to parse AI response as JSON.\\n\\nRaw: ${content}\\n\\nCleaned: ${cleaned}`);\n  }\n}\n\n// Ensure tags is always an array\nif (!Array.isArray(parsed.tags)) {\n  parsed.tags = [];\n}\n\n// Ensure search_keyword has a fallback\nif (!parsed.search_keyword) {\n  parsed.search_keyword = 'nature';\n}\n\nconst topicData = $('Get Pending Topic (Google Sheets)1').first().json;\n\nreturn [{\n  json: {\n    ...parsed,\n    original_topic: topicData.Topic,\n    original_niche: topicData.Niche,\n    sheet_row_number: topicData._rowNumber || topicData.row_number || topicData.__rowNum || null\n  }\n}];"
+      },
+      "id": "0ce93dcc-d014-4f8b-9ffd-39d3b43fe09e",
+      "name": "Parse AI Response1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -720,
+        1776
+      ],
+      "notes": "Upgraded: now extracts tags, hashtags, search_keyword from AI response"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.pexels.com/videos/search?query={{ encodeURIComponent($json.search_keyword) }}&per_page=5&orientation=portrait",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "YOUR_PEXELS_API_KEY_HERE"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b1a2c3d4-e5f6-7890-abcd-ef1234567890",
+      "name": "Get Pexels Background Video",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -512,
+        1776
+      ],
+      "notes": "FREE: Sign up at pexels.com/api to get your free API key. Replace YOUR_PEXELS_API_KEY_HERE above."
+    },
+    {
+      "parameters": {
+        "jsCode": "const pexelsData = $input.first().json;\nconst aiData = $('Parse AI Response1').first().json;\n\n// Pick the best video from Pexels results\nlet backgroundUrl = '';\nif (pexelsData.videos && pexelsData.videos.length > 0) {\n  const video = pexelsData.videos[0];\n  // Get HD or SD file, prefer portrait/vertical\n  const files = video.video_files || [];\n  const hdFile = files.find(f => f.quality === 'hd' && f.width <= f.height);\n  const sdFile = files.find(f => f.quality === 'sd' && f.width <= f.height);\n  const anyFile = files.find(f => f.width <= f.height) || files[0];\n  backgroundUrl = (hdFile || sdFile || anyFile)?.link || '';\n}\n\n// Fallback if Pexels fails\nif (!backgroundUrl) {\n  backgroundUrl = 'https://picsum.photos/seed/' + Date.now() + '/1080/1920';\n}\n\n// Build full YouTube description with hashtags\nconst fullDescription = `${aiData.hook}\\n\\n${aiData.script}\\n\\n${aiData.cta}\\n\\n${aiData.hashtags || '#shorts #viral'}`;\n\nreturn [{\n  json: {\n    ...aiData,\n    background_url: backgroundUrl,\n    youtube_title: aiData.title,\n    youtube_description: fullDescription,\n    youtube_tags: aiData.tags || []\n  }\n}];"
+      },
+      "id": "c2d3e4f5-a6b7-8901-bcde-f23456789012",
+      "name": "Prepare Render Input1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -304,
+        1776
+      ],
+      "notes": "Upgraded: picks best portrait video from Pexels, builds description with hashtags, passes tags"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.streamelements.com/kappa/v2/speech?voice=Brian&text={{ encodeURIComponent($json.hook + ' ' + $json.script + ' ' + $json.cta) }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "d3e4f5a6-b7c8-9012-cdef-345678901234",
+      "name": "Generate Voiceover (StreamElements FREE)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -96,
+        1776
+      ],
+      "notes": "FREE: No API key needed. StreamElements TTS is completely free. Voice options: Brian, Matthew, Amy, Joanna, Russell, Nicole. Change 'Brian' in the URL to switch voice."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Store the audio binary data reference and all render info\nconst renderData = $('Prepare Render Input1').first().json;\nconst audioBinary = $input.first().binary;\n\nreturn [{\n  json: {\n    ...renderData,\n    audio_ready: true,\n    poll_attempts: 0\n  },\n  binary: audioBinary\n}];"
+      },
+      "id": "e4f5a6b7-c8d9-0123-defa-456789012345",
+      "name": "Store Audio + Render Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        112,
+        1776
+      ],
+      "notes": "Merges audio binary with all render/SEO data for the next step"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.creatomate.com/v1/renders",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_CREATOMATE_API_KEY_HERE"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"template_id\": \"YOUR_CREATOMATE_TEMPLATE_ID_HERE\",\n  \"modifications\": {\n    \"Title\": \"{{$json.title}}\",\n    \"Script\": \"{{$json.script}}\",\n    \"Background\": \"{{$json.background_url}}\"\n  }\n}",
+        "options": {}
+      },
+      "id": "fd362c35-7d7b-4b73-be7e-26de170f6b70",
+      "name": "Create Render (Creatomate)1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        320,
+        1776
+      ],
+      "notes": "If you still use Creatomate, replace YOUR_CREATOMATE_API_KEY_HERE and YOUR_CREATOMATE_TEMPLATE_ID_HERE. Otherwise skip this node and connect Store Audio directly to Download Final Video if you render locally."
+    },
+    {
+      "parameters": {
+        "jsCode": "const renderData = $input.first().json;\nconst renderId = Array.isArray(renderData) ? renderData[0]?.id : renderData.id;\n\nif (!renderId) {\n  throw new Error('Creatomate did not return a render ID. Check your API key and template ID.\\n\\nResponse: ' + JSON.stringify(renderData));\n}\n\nreturn [{\n  json: {\n    render_id: renderId,\n    poll_attempts: 0\n  }\n}];"
+      },
+      "id": "64bd7e29-fdfa-4d24-8280-3f1ebee4b9b5",
+      "name": "Store Render ID1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        528,
+        1776
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 30
+      },
+      "id": "6de1c537-0fcc-409a-97e2-f2999d533af3",
+      "name": "Wait 30s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        736,
+        1776
+      ],
+      "webhookId": "96ea5f12-4650-4fcb-aecb-84eff9b5b088"
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://api.creatomate.com/v1/renders/' + $('Store Render ID1').first().json.render_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_CREATOMATE_API_KEY_HERE"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "33498bd8-ff88-4b98-a416-1e69c21369b3",
+      "name": "Check Render Status1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        944,
+        1776
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const prevAttempts = $('Store Render ID1').first().json.poll_attempts || 0;\nconst attempts = prevAttempts + 1;\n\nif (attempts > 10) {\n  throw new Error(`Render timed out after ${attempts} attempts (${attempts * 30}s). Check Creatomate dashboard for render ID: ${$('Store Render ID1').first().json.render_id}`);\n}\n\nreturn [{\n  json: {\n    ...$json,\n    render_id: $('Store Render ID1').first().json.render_id,\n    poll_attempts: attempts\n  }\n}];"
+      },
+      "id": "8924522a-2419-4d5d-ae97-f72e50a7416c",
+      "name": "Safety Counter",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1152,
+        1776
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "condition-render-succeeded",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "succeeded",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "eaa91540-0356-468b-832a-eeb3496cc4e1",
+      "name": "Is Render Ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1360,
+        1776
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "9d6ff44a-54cb-4b6a-a49e-0054d41b3e94",
+      "name": "Download Final Video1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1568,
+        1664
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "video",
+        "operation": "upload",
+        "title": "=={{ $('Prepare Render Input1').first().json.youtube_title }}",
+        "categoryId": "22",
+        "options": {
+          "description": "=={{ $('Prepare Render Input1').first().json.youtube_description }}",
+          "privacyStatus": "public",
+          "tags": "=={{ $('Prepare Render Input1').first().json.youtube_tags.join(',') }}"
+        }
+      },
+      "id": "6d1788e8-c04c-4faf-b1df-5d83c8b78c96",
+      "name": "Upload to YouTube1",
+      "type": "n8n-nodes-base.youTube",
+      "typeVersion": 1,
+      "position": [
+        1776,
+        1664
+      ],
+      "credentials": {
+        "youTubeOAuth2Api": {
+          "id": "YOUR_YOUTUBE_CREDENTIAL_ID",
+          "name": "YouTube Credential"
+        }
+      },
+      "notes": "UPGRADED: now passes tags array and hashtags are in the description"
+    },
+    {
+      "parameters": {
+        "jsCode": "const original = $('Prepare Render Input1').first().json;\nconst upload = $json;\nconst videoId = upload.id || upload.videoId || upload.video_id || '';\nconst videoUrl = videoId ? `https://www.youtube.com/watch?v=${videoId}` : '';\nreturn [{\n  json: {\n    Topic: original.original_topic,\n    Status: 'Published',\n    PublishedAt: new Date().toISOString(),\n    VideoURL: videoUrl\n  }\n}];"
+      },
+      "id": "ee4ec7f0-19ad-4c0a-a522-66efe1d862aa",
+      "name": "Prepare Sheet Update1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1984,
+        1664
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "Topic"
+          ],
+          "schema": [
+            {
+              "id": "Topic",
+              "displayName": "Topic",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "PublishedAt",
+              "displayName": "PublishedAt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "VideoURL",
+              "displayName": "VideoURL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "181b6e76-f6f9-4e23-89c1-3af1dfc976a9",
+      "name": "Mark as Published (Google Sheets)1",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2192,
+        1664
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets Credential"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger (9am Daily)1": {
+      "main": [
+        [
+          {
+            "node": "Get Pending Topic (Google Sheets)1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Pending Topic (Google Sheets)1": {
+      "main": [
+        [
+          {
+            "node": "Generate Script + SEO (OpenAI)1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Script + SEO (OpenAI)1": {
+      "main": [
+        [
+          {
+            "node": "Parse AI Response1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse AI Response1": {
+      "main": [
+        [
+          {
+            "node": "Get Pexels Background Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Pexels Background Video": {
+      "main": [
+        [
+          {
+            "node": "Prepare Render Input1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Render Input1": {
+      "main": [
+        [
+          {
+            "node": "Generate Voiceover (StreamElements FREE)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Voiceover (StreamElements FREE)": {
+      "main": [
+        [
+          {
+            "node": "Store Audio + Render Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store Audio + Render Data": {
+      "main": [
+        [
+          {
+            "node": "Create Render (Creatomate)1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Render (Creatomate)1": {
+      "main": [
+        [
+          {
+            "node": "Store Render ID1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store Render ID1": {
+      "main": [
+        [
+          {
+            "node": "Wait 30s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 30s": {
+      "main": [
+        [
+          {
+            "node": "Check Render Status1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Render Status1": {
+      "main": [
+        [
+          {
+            "node": "Safety Counter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Safety Counter": {
+      "main": [
+        [
+          {
+            "node": "Is Render Ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Render Ready?": {
+      "main": [
+        [
+          {
+            "node": "Download Final Video1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait 30s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Final Video1": {
+      "main": [
+        [
+          {
+            "node": "Upload to YouTube1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload to YouTube1": {
+      "main": [
+        [
+          {
+            "node": "Prepare Sheet Update1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Sheet Update1": {
+      "main": [
+        [
+          {
+            "node": "Mark as Published (Google Sheets)1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "free-upgraded-v2",
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "1cb80778f83a5fd847827b9aae81611f9bd00db54feaba02758136f453cae7d1"
+  },
+  "id": "youtube-automation-free-upgraded",
+  "tags": []
+}
