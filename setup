@@ -1,0 +1,96 @@
+# 🛠️ Setup Guide – YouTube Automation Bot
+
+Follow these steps to run the workflow.
+
+---
+
+## 1. Import Workflow
+
+* Open n8n
+* Click "Import"
+* Upload `workflow.json`
+
+---
+
+## 2. Google Sheets Setup
+
+Create a Google Sheet with columns:
+
+Topic | Niche | Status | VideoURL | PublishedAt
+
+Add at least one row:
+
+* Topic: Your idea
+* Status: Pending
+
+Replace:
+
+* YOUR_GOOGLE_SHEET_ID in workflow
+
+---
+
+## 3. Add Credentials in n8n
+
+You need to connect:
+
+### Google Sheets
+
+* OAuth2 setup in n8n
+
+### OpenAI
+
+* Add your OpenAI API key
+
+### YouTube
+
+* Connect your YouTube account
+
+---
+
+## 4. Pexels API (FREE)
+
+* Go to https://pexels.com/api
+* Get API key
+* Replace:
+  YOUR_PEXELS_API_KEY_HERE
+
+---
+
+## 5. Creatomate Setup
+
+* Create account at https://creatomate.com
+* Create video template
+* Replace:
+
+  * YOUR_CREATOMATE_API_KEY_HERE
+  * YOUR_CREATOMATE_TEMPLATE_ID_HERE
+
+---
+
+## 6. Voiceover (FREE)
+
+* Uses StreamElements
+* No setup required
+
+---
+
+## 7. Run Workflow
+
+* Click "Execute"
+* Or activate schedule trigger
+
+---
+
+## ⚠️ Notes
+
+* Make sure API limits are not exceeded
+* Keep your API keys secure
+* First run may take time (rendering)
+
+---
+
+## 🎯 Output
+
+* Fully generated YouTube Short
+* Auto uploaded to your channel
+* Google Sheet updated with video link
