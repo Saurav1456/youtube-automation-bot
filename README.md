@@ -1,55 +1,31 @@
-# 🚀 YouTube Automation Bot (n8n + AI)
+# YouTube Automation Bot
 
-An end-to-end **AI-powered YouTube Shorts automation system** built using n8n.
+An n8n workflow that turns one Google Sheets topic into a vertical video for review. OpenAI drafts the narration and metadata, Pexels supplies portrait footage, and a Creatomate template generates speech and renders the MP4. YouTube uploads default to private.
 
-## 🔥 Features
+## Try the offline demo
 
-* Automated topic fetching from Google Sheets
-* AI script + SEO generation (OpenAI)
-* Background video from Pexels API
-* Free voiceover using StreamElements
-* Video rendering via Creatomate
-* Automatic upload to YouTube
-* Tracks publishing status in Google Sheets
+With Node.js 22 or 24, download the repository, open a terminal in its folder and run
 
----
+```sh
+node --test workflow.test.cjs
+```
 
-## ⚙️ Workflow Overview
+The Jupiter example runs the JavaScript from the workflow against sample provider responses. It checks that narration reaches the render request and that a simulated upload produces a sheet row. No dependencies, keys, network calls or paid services are needed. It does not run n8n or generate a real video.
 
-1. Trigger runs daily at 9 AM
-2. Fetch "Pending" topic from Google Sheets
-3. Generate title, script, tags, hashtags using AI
-4. Fetch background video from Pexels
-5. Generate voiceover
-6. Render video
-7. Upload to YouTube
-8. Update Google Sheet
+## Connect the services
 
----
+Follow the [setup guide](setup) before importing [YouTube_Automation.json](YouTube_Automation.json). Live runs can cost money. The schedule is off by default.
 
-## 🛠️ Tech Stack
+| Sheet status | What it means |
+| --- | --- |
+| Pending | The next run can select this topic. |
+| Processing | The workflow claimed the row. If it stops here, inspect the execution and YouTube Studio. |
+| Uploaded | YouTube returned an ID. Review the video and its visibility in Studio. |
 
-* n8n (workflow automation)
-* OpenAI (script + SEO generation)
-* Google Sheets API
-* Pexels API (video)
-* StreamElements (free TTS)
-* Creatomate (video rendering)
-* YouTube API
+Use unique topics and a single running execution. A Sheets update cannot guarantee an exclusive lock across simultaneous runs.
 
-## 🎯 Use Case
+## Report a problem
 
-Perfect for:
+Include your n8n version, failing node, expected behavior and a redacted example in a GitHub issue. Remove keys, personal data and private links. For workflow changes, include a regression test and describe which integrations you verified.
 
-* Faceless YouTube channels
-* AI content automation
-* Passive income systems
-* Content pipelines
-
-## 👨‍💻 Author
-
-Saurav Patel
-
----
-
-⭐ If you found this useful, star the repo!
+Maintained by Saurav Patel.
