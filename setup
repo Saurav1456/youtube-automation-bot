@@ -1,96 +1,20 @@
-# 🛠️ Setup Guide – YouTube Automation Bot
+# First run in n8n
 
-Follow these steps to run the workflow.
+1. Import YouTube_Automation.json into a new inactive workflow. Keep any older schedule off while testing. The trigger uses 09:00 in the workflow timezone.
+2. Create a sheet with the exact headers below. Use one unique Topic per row across all statuses. Start with a single Pending row.
 
----
+   | Topic | Niche | Status | VideoURL | UploadedAt |
+   | --- | --- | --- | --- | --- |
+   | Why Jupiter has stripes | Science | Pending | | |
 
-## 1. Import Workflow
+3. Connect Google Sheets OAuth in Get Pending Topic, Mark Processing and Record upload. Select the same document and tab in all three. Refresh the columns, keep the Pending filter on read, and match both updates by Topic. If upgrading, add UploadedAt and keep old PublishedAt data for historical records.
+4. Select an OpenAI credential and available chat model in Generate Script. Keep the JSON prompt. Connect YouTube OAuth to the intended test channel and check the upload region, category, audience settings and private visibility.
+5. Create two Header Auth credentials in n8n. Both use the header name Authorization. For Pexels, use the raw key on Get Pexels Background Video. For Creatomate, use Bearer followed by a space and the key on both Create Render and Check Render Status. Never paste credentials into the exported JSON.
+6. In Creatomate, make a portrait MP4 template with dynamic text elements Title and Script, a video element Background and an [AI audio element](https://creatomate.com/docs/fundamentals/template-editor/ai-voice-overs) named Voiceover. Connect a speech provider there. Let the narration determine duration and preview the layout. Replace YOUR_CREATOMATE_TEMPLATE_ID_HERE inside Create Render. The previous StreamElements step downloaded audio that never reached the render request.
+7. Check provider pricing before executing. Run once manually. Inspect the sheet URL and verify audio, captions if configured, accuracy, rights, disclosures and privacy in YouTube Studio before making any video public. Only enable scheduling after a successful test.
 
-* Open n8n
-* Click "Import"
-* Upload `workflow.json`
+## Recover a stopped run
 
----
+Check the failing node and Studio before resetting any row. If a video exists, record its URL, UploadedAt and Uploaded manually. If a render timed out after ten checks, look up its ID in Creatomate before spending credits again. If no upload occurred and another render is appropriate, correct the error and change Processing back to Pending. Avoid overlapping manual and scheduled executions.
 
-## 2. Google Sheets Setup
-
-Create a Google Sheet with columns:
-
-Topic | Niche | Status | VideoURL | PublishedAt
-
-Add at least one row:
-
-* Topic: Your idea
-* Status: Pending
-
-Replace:
-
-* YOUR_GOOGLE_SHEET_ID in workflow
-
----
-
-## 3. Add Credentials in n8n
-
-You need to connect:
-
-### Google Sheets
-
-* OAuth2 setup in n8n
-
-### OpenAI
-
-* Add your OpenAI API key
-
-### YouTube
-
-* Connect your YouTube account
-
----
-
-## 4. Pexels API (FREE)
-
-* Go to https://pexels.com/api
-* Get API key
-* Replace:
-  YOUR_PEXELS_API_KEY_HERE
-
----
-
-## 5. Creatomate Setup
-
-* Create account at https://creatomate.com
-* Create video template
-* Replace:
-
-  * YOUR_CREATOMATE_API_KEY_HERE
-  * YOUR_CREATOMATE_TEMPLATE_ID_HERE
-
----
-
-## 6. Voiceover (FREE)
-
-* Uses StreamElements
-* No setup required
-
----
-
-## 7. Run Workflow
-
-* Click "Execute"
-* Or activate schedule trigger
-
----
-
-## ⚠️ Notes
-
-* Make sure API limits are not exceeded
-* Keep your API keys secure
-* First run may take time (rendering)
-
----
-
-## 🎯 Output
-
-* Fully generated YouTube Short
-* Auto uploaded to your channel
-* Google Sheet updated with video link
+If no portrait MP4 is available, refine the search keyword. If a template renders silently, check the Voiceover name and speech provider in the template.
